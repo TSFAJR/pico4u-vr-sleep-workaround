@@ -2,6 +2,7 @@ import { Button, TextField, DropdownSelector, DropdownMenuItem, Checkbox } from 
 import { useState } from 'react'
 import { useAppContext } from '../context/AppContext'
 import { normalizeLanguage } from '../lib/language'
+import { SteamVrAutoLaunch } from './SteamVrAutoLaunch'
 import { SleepSettings } from './SleepSettings'
 import { defaultSleepConfig } from '../types'
 
@@ -21,7 +22,10 @@ export function Settings({ onClose }: { onClose?: () => void }) {
 
   const [pendingLanguage, setPendingLanguage] = useState(normalizeLanguage(i18n.language))
   const [pendingTheme, setPendingTheme] = useState(theme)
-  const [pendingSleep, setPendingSleep] = useState(settings.config?.sleep ?? defaultSleepConfig)
+  const [pendingSleep, setPendingSleep] = useState({
+    ...defaultSleepConfig,
+    ...settings.config?.sleep,
+  })
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [pendingInterval, setPendingInterval] = useState(keepAwakeInterval)
@@ -105,6 +109,7 @@ export function Settings({ onClose }: { onClose?: () => void }) {
             {t('debug_mode')}
           </Checkbox>
         </div>
+        <SteamVrAutoLaunch />
         <SleepSettings value={pendingSleep} onChange={setPendingSleep} />
       </div>
 

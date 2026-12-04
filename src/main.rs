@@ -4,11 +4,13 @@
 )]
 
 mod adb_client;
+mod autolaunch;
 mod commands;
 mod config;
 mod connection;
 mod connection_manager;
 mod error;
+mod physical_brightness;
 mod runtime;
 mod sleep;
 mod state;
@@ -62,6 +64,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_shell::init())
         .manage(AppState::default())
+        .manage(autolaunch::AutoLaunch::default())
         .manage(connection_manager::ConnectionManager::default())
         .manage(steamvr::SteamVr::default())
         .manage(sleep::SleepService::default())
@@ -82,6 +85,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             exit_app,
+            autolaunch::steamvr_autolaunch,
             check_connection_status,
             cancel_adb_connection,
             try_auto_connect,

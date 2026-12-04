@@ -73,9 +73,46 @@ export function SleepCard() {
           })}
         </p>
       )}
-      {s?.fallback_restore && (s.sleeping || s.recovery_pending) && (
-        <p className='text-[var(--app-text-muted)]'>{t('sleep_fallback_note')}</p>
+      {s?.sleeping && settings.config?.sleep.wake_enabled && (
+        <div className='text-xs text-[var(--app-text-muted)]' role='status'>
+          <p>
+            {s.busy
+              ? t('wake_waiting')
+              : s.wake?.available
+                ? t('wake_progress', {
+                    count: s.wake.count,
+                    total: settings.config.sleep.wake_count,
+                    seconds: settings.config.sleep.wake_seconds,
+                  })
+                : t('wake_unavailable')}
+          </p>
+        </div>
       )}
+      {s?.reason === 'controller_wake' && <p role='status'>{t('wake_completed')}</p>}
+      {typeof s?.physical_restore_target === 'number' &&
+        (s.sleeping || s.recovery_pending || s.physical_restore_verified) && (
+          <div className='text-[var(--app-text-muted)]' role='status'>
+            <p>
+              {t(
+                s.physical_restore_verified
+                  ? s.fallback_restore
+                    ? 'sleep_backlight_fallback_restored'
+                    : 'sleep_backlight_restored'
+                  : s.fallback_restore
+                    ? 'sleep_fallback_note'
+                    : 'sleep_backlight_saved',
+                { percent: Math.round(s.physical_restore_target * 100) },
+              )}
+            </p>
+            {s.physical_auto_mode && <p>{t('sleep_backlight_auto')}</p>}
+            {s.physical_read_error && (
+              <details>
+                <summary>{t('sleep_details')}</summary>
+                <p className='select-text break-words'>{s.physical_read_error}</p>
+              </details>
+            )}
+          </div>
+        )}
       {s?.monitoring && s.detection.valid && (
         <div className='sleep-capability-notes'>
           {settings.config?.sleep.controllers && !s.detection.controllers_available && (

@@ -1,11 +1,29 @@
 export const sleepEn = {
+  sleep_backlight_saved: 'Saved pre-sleep backlight: {{percent}}%',
+  sleep_backlight_restored: 'Original backlight restored: {{percent}}%',
+  sleep_backlight_fallback_restored: 'Backlight restored to fallback: {{percent}}%',
+  sleep_backlight_auto: 'Automatic brightness is enabled; the system may adjust the backlight.',
+
+  wake_title: 'Wake detection',
+  wake_enabled: 'Exit sleep after controller inputs',
+  wake_help:
+    'Repeated button, stick, trigger or grip inputs within the configured window exit sleep and restore brightness. Holding counts once; release before repeating. Simultaneous inputs count once. Movement, touch and head rotation do not count. Works for manual and automatic sleep, independently of automatic sleep detection.',
+  wake_seconds: 'Input window (2–60 seconds)',
+  wake_count: 'Required inputs (2–10)',
+  wake_settings_note:
+    'Saved with Apply Changes. Controller input may be unavailable in VD desktop mode; exit sleep manually in that case.',
+  wake_waiting: 'Wake detection: waiting for sleep entry to complete',
+  wake_progress: 'Wake detection: {{count}}/{{total}} inputs within {{seconds}} seconds',
+  wake_unavailable: 'Wake detection unavailable; exit sleep manually.',
+  wake_completed: 'Controller activity detected; sleep mode exited.',
+
   sleep_desktop_note:
     'In Virtual Desktop desktop mode, headset motion still contributes to detection, but controller button input is unavailable. You can ignore the controller input notice in that mode.',
 
   sleep_software_help:
     'SteamVR image brightness used when entering sleep mode, independent of homepage manual brightness. Save with Apply Changes; editing does not immediately change the view. 100% leaves the image undimmed; 0% is nearly black. Headset backlight is unchanged.',
   sleep_restore_physical_help:
-    'When the previous headset backlight cannot be read accurately, this value is used when leaving sleep mode. The default is 50%. At 0%, the backlight stays at its minimum instead of returning to a normally bright view. Save with Apply Changes.',
+    'Exit restores the backlight saved before sleep. If it could not be read, this fallback is used. Default: 50%; 0% keeps the minimum backlight. Save with Apply Changes.',
 
   sleep_recalibrate: 'Calibrate again',
   sleep_calibration_complete: 'Calibration complete',
@@ -27,8 +45,7 @@ export const sleepEn = {
   sleep_applied: 'Physical: {{physical}} · Software: {{software}}',
   sleep_ok: 'Applied',
   sleep_not_applied: 'Not confirmed',
-  sleep_fallback_note:
-    'Exact physical brightness cannot be read reliably. Exit restores the configured fallback (default 0.5), not an exact snapshot.',
+  sleep_fallback_note: 'Could not read the original backlight; exit will restore {{percent}}%.',
   sleep_details: 'Technical details',
   sleep_error_generic: 'Sleep operation failed; see details and retry.',
   sleep_detection_settings: 'Sleep detection',
@@ -49,7 +66,7 @@ export const sleepEn = {
   sleep_software: 'SteamVR sleep preset',
   sleep_enter_seconds: 'Enter fade (0–30 seconds)',
   sleep_exit_seconds: 'Exit fade (0–30 seconds)',
-  sleep_restore_physical: 'Physical restore fallback (%)',
+  sleep_restore_physical: 'Backlight fallback (%)',
   sleep_invalid_settings: 'Unable to save. Check ranges and storage permissions.',
   sleep_stop_warning:
     'Stopping keep-awake also stops automatic monitoring. The headset may sleep and interrupt streaming. Continue?',
@@ -69,7 +86,7 @@ export const sleepEn = {
   sleep_sensitivity_5: 'Very easy',
   sleep_error_recovery_pending: 'Previous brightness restoration is pending.',
   sleep_error_restore_failed:
-    'Physical brightness could not be restored. Reconnect the same headset and retry.',
+    'Backlight restoration is unconfirmed. Check the connection and retry.',
   sleep_error_physical_failed: 'Physical dimming failed; software dimming is independent.',
   sleep_error_adb_unavailable: 'Waiting for ADB; monitoring is paused.',
   sleep_error_enter_failed: 'Could not fully enter sleep mode. Check both brightness results.',
@@ -93,13 +110,30 @@ export const sleepEn = {
   sleep_help_label: 'Help: {{setting}}',
 }
 export const sleepZh = {
+  sleep_backlight_saved: '已保存睡前背光：{{percent}}%',
+  sleep_backlight_restored: '已恢复睡前背光：{{percent}}%',
+  sleep_backlight_fallback_restored: '已按备用值恢复背光：{{percent}}%',
+  sleep_backlight_auto: '自动亮度已开启，后续背光由头显系统调整。',
+
+  wake_title: '清醒检测',
+  wake_enabled: '操作手柄自动退出睡眠',
+  wake_help:
+    '在设定时间内多次按键、推动摇杆或按压扳机／握持键，自动退出睡眠并恢复亮度。长按只算一次，需释放后再次操作；同时按多个键算一次。挥动、触摸手柄和转头不计入。手动和自动睡眠均生效，不依赖自动睡眠检测。',
+  wake_seconds: '操作统计窗口（2–60 秒）',
+  wake_count: '触发所需次数（2–10 次）',
+  wake_settings_note: '应用更改后生效。VD 桌面模式可能无法读取手柄输入，此时请手动退出睡眠。',
+  wake_waiting: '清醒检测：等待进入睡眠完成',
+  wake_progress: '清醒检测：{{seconds}} 秒内已检测到 {{count}}/{{total}} 次操作',
+  wake_unavailable: '清醒检测暂不可用，请手动退出睡眠。',
+  wake_completed: '检测到手柄操作，已退出睡眠。',
+
   sleep_desktop_note:
     'Virtual Desktop 桌面模式下，头显运动仍可用于检测，但无法读取手柄按键操作；可忽略手柄输入受限提示。',
 
   sleep_software_help:
     '进入睡眠模式时使用的 SteamVR 画面亮度，与主页手动亮度独立。修改后需点击“应用更改”保存，不会立即改变画面。100% 不调暗，0% 接近全黑；不改变头显背光。',
   sleep_restore_physical_help:
-    '无法准确读取调暗前的头显背光时，退出睡眠模式将使用此恢复值。默认值为 50%；设为 0% 时仍会保持最低背光，不会恢复到正常明亮画面。修改后需点击“应用更改”保存。',
+    '退出睡眠时优先恢复进入前的头显背光；无法读取原亮度时使用此值。默认 50%；0% 会保持最低背光。修改后需点击“应用更改”保存。',
 
   sleep_recalibrate: '重新校准',
   sleep_calibration_complete: '校准完成',
@@ -121,8 +155,7 @@ export const sleepZh = {
   sleep_applied: '物理调光：{{physical}} · 软件调光：{{software}}',
   sleep_ok: '已应用',
   sleep_not_applied: '尚未确认',
-  sleep_fallback_note:
-    '无法可靠读取精确物理亮度。退出时使用设置中的恢复值（默认 0.5），不是精确还原原亮度。',
+  sleep_fallback_note: '未能读取睡前背光，退出时将恢复为 {{percent}}%。',
   sleep_details: '技术详情',
   sleep_error_generic: '睡眠操作失败，请查看详情后重试。',
   sleep_detection_settings: '睡眠检测设置',
@@ -141,7 +174,7 @@ export const sleepZh = {
   sleep_software: 'SteamVR 睡眠亮度预设',
   sleep_enter_seconds: '进入渐变（0–30 秒）',
   sleep_exit_seconds: '退出渐变（0–30 秒）',
-  sleep_restore_physical: '物理亮度恢复值（%）',
+  sleep_restore_physical: '背光备用恢复值（%）',
   sleep_invalid_settings: '无法保存，请检查数值范围和存储权限。',
   sleep_stop_warning: '停止防休眠也会停止自动监测，头显可能进入休眠并中断串流。是否继续？',
   sleep_debug: '睡眠检测详情',
@@ -159,7 +192,7 @@ export const sleepZh = {
   sleep_sensitivity_4: '较易触发',
   sleep_sensitivity_5: '很易触发',
   sleep_error_recovery_pending: '上次物理亮度尚未恢复，请点击重试恢复。',
-  sleep_error_restore_failed: '物理亮度恢复失败，请重新连接同一头显并重试。',
+  sleep_error_restore_failed: '背光恢复未确认，请检查连接后重试恢复。',
   sleep_error_physical_failed: '物理调暗失败，软件调光独立运行。',
   sleep_error_adb_unavailable: '等待 ADB 连接，监测已暂停。',
   sleep_error_enter_failed: '未能完整进入睡眠，请检查两种亮度的应用结果。',
@@ -178,13 +211,31 @@ export const sleepZh = {
   sleep_help_label: '说明：{{setting}}',
 }
 export const sleepJa = {
+  sleep_backlight_saved: '睡眠前のバックライトを保存：{{percent}}%',
+  sleep_backlight_restored: '元のバックライトに復元しました：{{percent}}%',
+  sleep_backlight_fallback_restored: '予備値に復元しました：{{percent}}%',
+  sleep_backlight_auto: '自動輝度が有効なため、以後はシステムがバックライトを調整します。',
+
+  wake_title: '覚醒検出',
+  wake_enabled: 'コントローラー操作で睡眠を終了',
+  wake_help:
+    '設定時間内にボタン、スティック、トリガー、グリップを複数回操作すると、睡眠を終了して輝度を復元します。長押しは1回です。離してから再操作してください。同時操作は1回として数えます。動き、タッチ、頭の回転は対象外です。手動・自動睡眠の両方に対応し、自動睡眠検出とは独立しています。',
+  wake_seconds: '集計時間（2～60秒）',
+  wake_count: '必要な操作回数（2～10回）',
+  wake_settings_note:
+    '「変更を適用」で保存します。VDデスクトップモードでは入力を取得できない場合があります。その場合は手動で睡眠を終了してください。',
+  wake_waiting: '覚醒検出：睡眠開始処理の完了を待機中',
+  wake_progress: '覚醒検出：{{seconds}}秒以内に{{count}}/{{total}}回の操作',
+  wake_unavailable: '覚醒検出を利用できません。手動で睡眠を終了してください。',
+  wake_completed: 'コントローラー操作を検出し、睡眠を終了しました。',
+
   sleep_desktop_note:
     'Virtual Desktopのデスクトップモードでは、ヘッドセットの動きは検出に利用できますが、コントローラーのボタン入力は取得できません。このモードではコントローラー入力の制限通知は無視できます。',
 
   sleep_software_help:
     '睡眠モード開始時に使うSteamVR映像の輝度です。ホーム画面の手動輝度とは独立しています。「変更を適用」で保存します。編集しても画面はすぐには変わりません。100%では減光せず、0%ではほぼ真っ暗になります。ヘッドセットのバックライトは変更しません。',
   sleep_restore_physical_help:
-    '減光前のバックライトを正確に取得できない場合、睡眠モード終了時にこの値を使用します。初期値は50%です。0%では最低輝度のままとなり、通常の明るさには戻りません。「変更を適用」で保存します。',
+    '睡眠終了時は開始前のバックライト設定を復元します。取得できなかった場合はこの値を使います。初期値は50%、0%は最低輝度です。「変更を適用」で保存します。',
 
   sleep_recalibrate: '再校正',
   sleep_calibration_complete: '校正が完了しました',
@@ -207,7 +258,7 @@ export const sleepJa = {
   sleep_ok: '適用済み',
   sleep_not_applied: '未確認',
   sleep_fallback_note:
-    '正確な物理輝度を取得できないため、終了時は設定した復元値（初期値 0.5）を使用します。',
+    '元のバックライトを取得できませんでした。終了時は {{percent}}% に復元します。',
   sleep_details: '技術情報',
   sleep_error_generic: '睡眠操作に失敗しました。詳細を確認して再試行してください。',
   sleep_detection_settings: '睡眠検出設定',
@@ -228,7 +279,7 @@ export const sleepJa = {
   sleep_software: 'SteamVR 睡眠輝度',
   sleep_enter_seconds: '開始時フェード（0～30 秒）',
   sleep_exit_seconds: '終了時フェード（0～30 秒）',
-  sleep_restore_physical: '物理輝度の復元値（%）',
+  sleep_restore_physical: 'バックライトの予備復元値（%）',
   sleep_invalid_settings: '保存できません。数値範囲と保存先の権限を確認してください。',
   sleep_stop_warning:
     'スリープ防止を停止すると自動監視も停止します。ヘッドセットがスリープし、配信が切れる可能性があります。続行しますか？',
@@ -248,7 +299,7 @@ export const sleepJa = {
   sleep_sensitivity_5: '非常に起こりやすい',
   sleep_error_recovery_pending: '前回の輝度復元が未完了です。',
   sleep_error_restore_failed:
-    '物理輝度を復元できません。同じヘッドセットを接続して再試行してください。',
+    'バックライトの復元を確認できません。接続を確認して再試行してください。',
   sleep_error_physical_failed: '物理減光に失敗しました。ソフト輝度は独立しています。',
   sleep_error_adb_unavailable: 'ADB 接続待ちのため監視を一時停止しています。',
   sleep_error_enter_failed: '睡眠モードを完全に適用できません。両方の輝度結果を確認してください。',

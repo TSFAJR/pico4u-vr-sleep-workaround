@@ -76,6 +76,57 @@ impl Session {
         Ok(!unsafe { connected(0) })
     }
 
+    pub fn controllers(&self) -> Option<Vec<crate::wake::Controller>> {
+        let class = self.system.GetTrackedDeviceClass?;
+        let connected = self.system.IsTrackedDeviceConnected?;
+        let state = self.system.GetControllerState?;
+        let property = self.system.GetInt32TrackedDeviceProperty?;
+        let mut result = Vec::new();
+        for id in 1..raw::k_unMaxTrackedDeviceCount {
+            if unsafe { class(id) } != raw::ETrackedDeviceClass::TrackedDeviceClass_Controller
+                || !unsafe { connected(id) }
+            {
+                continue;
+            }
+            let mut input = raw::VRControllerState_t::default();
+            if !unsafe { state(id, &mut input, std::mem::size_of_val(&input) as u32) } {
+                return None;
+            }
+            let mut axes = [(0.0, 1.0, 0.0); 5];
+            let mut buttons = input.ulButtonPressed & 0x7fff_ffff;
+            for (index, axis) in axes.iter_mut().enumerate() {
+                let mut error = raw::ETrackedPropertyError::TrackedProp_Success;
+                let kind = unsafe {
+                    property(
+                        id,
+                        raw::ETrackedDeviceProperty(
+                            raw::ETrackedDeviceProperty::Prop_Axis0Type_Int32.0 + index as i32,
+                        ),
+                        &mut error,
+                    )
+                };
+                if error != raw::ETrackedPropertyError::TrackedProp_Success {
+                    continue;
+                }
+                let value = input.rAxis[index];
+                if !value.x.is_finite() || !value.y.is_finite() {
+                    return None;
+                }
+                if kind == raw::EVRControllerAxisType::k_eControllerAxis_Joystick.0 {
+                    *axis = (value.x.hypot(value.y), 0.65, 0.35);
+                    buttons |= input.ulButtonPressed & (1u64 << (32 + index));
+                } else if kind == raw::EVRControllerAxisType::k_eControllerAxis_Trigger.0 {
+                    *axis = (value.x, 0.75, 0.25);
+                }
+            }
+            result.push(crate::wake::Controller { id, buttons, axes });
+        }
+        if result.is_empty() {
+            None
+        } else {
+            Some(result)
+        }
+    }
     pub fn sample(&self) -> Option<crate::detector::Sample> {
         let read = self.system.GetDeviceToAbsoluteTrackingPose?;
         let mut poses =
@@ -257,7 +308,7 @@ fn check(code: i32) -> Result<(), Failure> {
     }
 }
 
-unsafe fn table<T: Copy>(library: &Library, version: &[u8]) -> Result<T, Failure> {
+pub(crate) unsafe fn table<T: Copy>(library: &Library, version: &[u8]) -> Result<T, Failure> {
     type GetInterface =
         unsafe extern "C" fn(*const std::ffi::c_char, *mut i32) -> *mut std::ffi::c_void;
     let get = unsafe { library.get::<GetInterface>(b"VR_GetGenericInterface\0") }

@@ -2,10 +2,12 @@
     all(not(debug_assertions), target_os = "windows"),
     windows_subsystem = "windows"
 )]
+mod autolaunch;
 mod detector;
 mod engine;
 mod openvr;
 mod protocol;
+mod wake;
 
 use engine::{Backend, Engine};
 use openvr::Session;
@@ -18,6 +20,9 @@ use std::{
 };
 
 impl Backend for Session {
+    fn controllers(&self) -> Option<Vec<wake::Controller>> {
+        Session::controllers(self)
+    }
     fn sample(&self) -> Option<detector::Sample> {
         Session::sample(self)
     }
@@ -39,6 +44,12 @@ impl Backend for Session {
 }
 
 fn main() {
+    let args: Vec<_> = std::env::args_os().collect();
+    if args.get(1).is_some_and(|a| a == "--autolaunch") {
+        let result = autolaunch::run(&args[2..]);
+        let _ = serde_json::to_writer(io::stdout().lock(), &result);
+        return;
+    }
     let desired = Arc::new(Mutex::new(Desired::default()));
     let input = desired.clone();
     thread::spawn(move || {

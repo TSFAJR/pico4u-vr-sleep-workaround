@@ -58,6 +58,24 @@ impl SteamVr {
         let d = self.desired.borrow();
         (d.enabled, d.percent)
     }
+    pub fn wake_report(&self) -> protocol::WakeReport {
+        self.report
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .wake
+            .clone()
+    }
+    pub fn set_wake(&self, config: protocol::WakeConfig) {
+        self.desired.send_if_modified(|d| {
+            if d.wake == config {
+                false
+            } else {
+                d.wake = config;
+                d.revision += 1;
+                true
+            }
+        });
+    }
     pub fn detection(&self) -> protocol::DetectionReport {
         self.report
             .lock()
@@ -190,6 +208,7 @@ impl SteamVr {
                     &app,
                     Report {
                         detection: Default::default(),
+                        wake: Default::default(),
                         revision: target.revision,
                         phase: "error".into(),
                         applied_percent: if !target.enabled || target.percent == 100 {
@@ -220,6 +239,7 @@ impl SteamVr {
                     &app,
                     Report {
                         detection: Default::default(),
+                        wake: Default::default(),
                         revision: d.revision,
                         phase: "error".into(),
                         applied_percent: if !d.enabled || d.percent == 100 {
@@ -327,6 +347,7 @@ impl SteamVr {
                     app,
                     Report {
                         detection: Default::default(),
+                        wake: Default::default(),
                         revision: target.revision,
                         phase: "disabled".into(),
                         applied_percent: Some(100),
@@ -371,7 +392,7 @@ impl SteamVr {
     }
 }
 
-fn helper_path() -> Result<std::path::PathBuf, Failure> {
+pub(crate) fn helper_path() -> Result<std::path::PathBuf, Failure> {
     let name = "steamvr-brightness-helper";
     let exe = std::env::current_exe().map_err(|e| Failure::new("helper_missing", e))?;
     #[cfg(debug_assertions)]

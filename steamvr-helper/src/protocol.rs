@@ -24,6 +24,7 @@ pub struct Desired {
     pub retry: u64,
     pub quit: bool,
     pub detector: DetectorConfig,
+    pub wake: WakeConfig,
     pub fade_ms: u32,
 }
 
@@ -36,6 +37,7 @@ impl Default for Desired {
             retry: 0,
             quit: false,
             detector: DetectorConfig::default(),
+            wake: WakeConfig::default(),
             fade_ms: 0,
         }
     }
@@ -45,6 +47,7 @@ impl Default for Desired {
 #[serde(default)]
 pub struct Report {
     pub detection: DetectionReport,
+    pub wake: WakeReport,
     pub revision: u64,
     pub phase: String,
     pub applied_percent: Option<u8>,
@@ -57,6 +60,7 @@ impl Default for Report {
             revision: 0,
             phase: "disabled".into(),
             detection: DetectionReport::default(),
+            wake: WakeReport::default(),
             applied_percent: Some(100),
             error: None,
         }
@@ -181,4 +185,34 @@ pub struct DetectionReport {
     pub calibration_progress: u8,
     pub calibration: Option<[f64; 2]>,
     pub error: Option<Failure>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct WakeConfig {
+    pub enabled: bool,
+    pub generation: u64,
+    pub epoch: u64,
+    pub seconds: u32,
+    pub count: u8,
+}
+impl Default for WakeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            generation: 0,
+            epoch: 0,
+            seconds: 10,
+            count: 3,
+        }
+    }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct WakeReport {
+    pub generation: u64,
+    pub epoch: u64,
+    pub available: bool,
+    pub count: u8,
+    pub triggered: bool,
 }

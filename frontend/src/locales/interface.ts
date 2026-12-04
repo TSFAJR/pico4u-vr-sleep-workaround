@@ -1,4 +1,13 @@
 export const uiZh = {
+  ui_autolaunch: '随 SteamVR 启动本工具',
+  ui_autolaunch_help:
+    '开启后，下次启动 SteamVR 时自动打开本工具。开关即时保存，不受“应用更改／取消”影响。不会因此自动开启亮度控制；原有自动监测设置仍有效。',
+  ui_autolaunch_busy: '正在读取或保存 SteamVR 启动设置…',
+  ui_autolaunch_saved: '已保存',
+  ui_autolaunch_error: '无法确认 SteamVR 启动设置。请确认已安装 SteamVR，然后重试。',
+  ui_autolaunch_details: '技术详情',
+  ui_autolaunch_retry: '重新读取',
+
   ui_retry_connection: '重试连接',
   ui_reconnecting: '连接中断，正在重连',
   ui_keepawake_reconnecting: '防休眠已开启，等待连接恢复',
@@ -30,6 +39,16 @@ export const uiZh = {
 }
 
 export const uiEn = {
+  ui_autolaunch: 'Launch this tool with SteamVR',
+  ui_autolaunch_help:
+    'Opens this tool the next time SteamVR starts. Saved immediately, independently of Apply Changes / Cancel. Does not enable brightness control; existing automatic monitoring settings still apply.',
+  ui_autolaunch_busy: 'Reading or saving SteamVR startup settings…',
+  ui_autolaunch_saved: 'Saved',
+  ui_autolaunch_error:
+    'Unable to confirm SteamVR startup settings. Check that SteamVR is installed, then retry.',
+  ui_autolaunch_details: 'Technical details',
+  ui_autolaunch_retry: 'Refresh',
+
   ui_retry_connection: 'Retry connection',
   ui_reconnecting: 'Disconnected · reconnecting',
   ui_keepawake_reconnecting: 'Keep-awake enabled; waiting for connection',
@@ -61,6 +80,16 @@ export const uiEn = {
 }
 
 export const uiJa = {
+  ui_autolaunch: 'SteamVRと一緒に本ツールを起動',
+  ui_autolaunch_help:
+    '次回SteamVR起動時に本ツールを開きます。即時保存され、「変更を適用／キャンセル」の対象外です。輝度制御は自動で有効になりません。既存の自動監視設定は引き続き適用されます。',
+  ui_autolaunch_busy: 'SteamVRの起動設定を読み取り／保存しています…',
+  ui_autolaunch_saved: '保存しました',
+  ui_autolaunch_error:
+    'SteamVRの起動設定を確認できません。SteamVRがインストールされていることを確認して再試行してください。',
+  ui_autolaunch_details: '技術情報',
+  ui_autolaunch_retry: '再読み込み',
+
   ui_retry_connection: '接続を再試行',
   ui_reconnecting: '切断・再接続中',
   ui_keepawake_reconnecting: 'スリープ防止有効・接続の復旧待ち',

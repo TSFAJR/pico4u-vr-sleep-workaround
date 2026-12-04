@@ -32,7 +32,10 @@ export function SleepSettings({
       className='w-full'
     />
   )
-  const check = (key: 'controllers' | 'rotation' | 'confirmation', label: string) => (
+  const check = (
+    key: 'controllers' | 'rotation' | 'confirmation' | 'wake_enabled',
+    label: string,
+  ) => (
     <Checkbox key={key} checked={value[key]} onChange={(v) => onChange({ ...value, [key]: v })}>
       {t(label)}
     </Checkbox>
@@ -122,6 +125,13 @@ export function SleepSettings({
                 : 'sleep_calibration_idle',
             )
           )}
+        </div>
+        <div className='border-t border-[var(--app-border)] pt-4 space-y-3'>
+          <h3 className='font-bold'>{t('wake_title')}</h3>
+          {help('wake_enabled', 'wake_help', check('wake_enabled', 'wake_enabled'))}
+          {number('wake_seconds', 'wake_seconds')}
+          {number('wake_count', 'wake_count')}
+          <p className='text-xs text-[var(--app-text-muted)]'>{t('wake_settings_note')}</p>
         </div>
       </section>
       <section className='settings-group'>

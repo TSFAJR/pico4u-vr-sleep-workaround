@@ -3,6 +3,9 @@ use crate::protocol::{Desired, Failure, Report};
 use std::time::Duration;
 
 pub trait Backend {
+    fn controllers(&self) -> Option<Vec<crate::wake::Controller>> {
+        None
+    }
     fn sample(&self) -> Option<Sample> {
         None
     }
@@ -16,6 +19,7 @@ pub trait Backend {
 pub struct Engine<B> {
     session: Option<B>,
     detector: Detector,
+    wake: crate::wake::WakeDetector,
     detection: crate::protocol::DetectionReport,
     next_report: Duration,
     fade: Option<(u8, u32, Duration, u8)>,
@@ -33,6 +37,7 @@ impl<B: Backend> Default for Engine<B> {
         Self {
             session: None,
             detector: Detector::default(),
+            wake: Default::default(),
             detection: Default::default(),
             next_report: Duration::ZERO,
             fade: None,
@@ -59,9 +64,24 @@ impl<B: Backend> Engine<B> {
             revision: desired.revision,
             ..Report::default()
         };
-        let monitoring = desired.detector.enabled || desired.detector.calibrating;
-        if (!desired.enabled && !monitoring) || desired.quit {
+        let monitoring =
+            desired.detector.enabled || desired.detector.calibrating || desired.wake.enabled;
+        // Restoring a snapshot with control OFF still needs to fade the current
+        // overlay to 100 before releasing it. Manual restore/disable uses 0ms.
+        let fading_out = !desired.enabled
+            && desired.fade_ms > 0
+            && self.session.is_some()
+            && !self.blocked
+            && self.last_applied.is_some_and(|p| p < 100);
+        let brightness_enabled = desired.enabled || fading_out;
+        let target_percent = if desired.enabled {
+            desired.percent
+        } else {
+            100
+        };
+        if (!brightness_enabled && !monitoring) || desired.quit {
             self.detector.reset();
+            self.wake.reset();
             self.fade = None;
             // Drop performs Hide -> Destroy -> Shutdown before acknowledging.
             self.session = None;
@@ -84,6 +104,7 @@ impl<B: Backend> Engine<B> {
                 result => {
                     self.session = None;
                     self.detector.reset();
+                    self.wake.reset();
                     self.fade = None;
                     self.blocked = false;
                     self.last_applied = None;
@@ -97,6 +118,14 @@ impl<B: Backend> Engine<B> {
                     });
                 }
             }
+        }
+        // A lost runtime has already removed its overlay. Never reconnect just
+        // to finish an OFF restoration, which could otherwise darken a new session.
+        if self.session.is_none() && !desired.enabled && !monitoring {
+            self.fade = None;
+            self.last_applied = Some(100);
+            self.enabled = false;
+            return report;
         }
         if self.session.is_none() && !self.blocked && now >= self.next_connect {
             match connect() {
@@ -112,6 +141,15 @@ impl<B: Backend> Engine<B> {
                 }
             }
         }
+        report.wake = self.wake.sample(
+            &desired.wake,
+            now,
+            if desired.wake.enabled {
+                self.session.as_ref().and_then(|s| s.controllers())
+            } else {
+                None
+            },
+        );
         let detection = self.detector.sample(
             &desired.detector,
             now,
@@ -125,7 +163,7 @@ impl<B: Backend> Engine<B> {
             self.next_report = now + Duration::from_secs(1);
         }
         report.detection = self.detection.clone();
-        if !desired.enabled {
+        if !brightness_enabled {
             if let Some(s) = self.session.as_mut() {
                 s.clear_overlay();
             }
@@ -135,7 +173,7 @@ impl<B: Backend> Engine<B> {
         if let Some(session) = self
             .session
             .as_mut()
-            .filter(|_| !self.blocked && desired.enabled)
+            .filter(|_| !self.blocked && brightness_enabled)
         {
             // Initializing OpenVR can be slow. Never show a stale request once
             // the input thread has received disable/restore or a newer value.
@@ -145,10 +183,10 @@ impl<B: Backend> Engine<B> {
             }
             if self
                 .fade
-                .is_none_or(|f| f.0 != desired.percent || f.1 != desired.fade_ms)
+                .is_none_or(|f| f.0 != target_percent || f.1 != desired.fade_ms)
             {
                 self.fade = Some((
-                    desired.percent,
+                    target_percent,
                     desired.fade_ms,
                     now,
                     self.last_applied.unwrap_or(100),
@@ -162,7 +200,7 @@ impl<B: Backend> Engine<B> {
                     .min(1.0)
             };
             let percent = (f64::from(from)
-                + (f64::from(desired.percent) - f64::from(from)) * progress)
+                + (f64::from(target_percent) - f64::from(from)) * progress)
                 .round() as u8;
             let result = (|| {
                 if percent < 100 {
@@ -189,9 +227,19 @@ impl<B: Backend> Engine<B> {
                 self.last_error = Some(error);
             }
         }
+        if !desired.enabled && self.last_applied == Some(100) {
+            if let Some(session) = self.session.as_mut() {
+                session.clear_overlay();
+            }
+            self.fade = None;
+            if !monitoring {
+                self.session = None;
+                self.enabled = false;
+            }
+        }
         report.phase = if self.blocked {
             "error"
-        } else if self.session.is_some() && !desired.enabled {
+        } else if !desired.enabled && self.last_applied == Some(100) {
             "disabled"
         } else if self.session.is_some() {
             "active"
@@ -237,6 +285,180 @@ mod tests {
             Ok(())
         }
         fn clear_overlay(&mut self) {}
+    }
+    #[test]
+    fn sleep_exit_fades_before_disabling_or_restores_enabled_snapshot() {
+        for monitoring in [false, true] {
+            for restore_enabled in [false, true] {
+                let mut engine = Engine::<Fake>::default();
+                let alive = Rc::new(Cell::new(0));
+                let quit = Rc::new(Cell::new(false));
+                let mut d = Desired {
+                    enabled: true,
+                    percent: 5,
+                    ..Default::default()
+                };
+                d.detector.enabled = monitoring;
+                engine.step(
+                    &d,
+                    Duration::ZERO,
+                    || {
+                        alive.set(1);
+                        Ok(Fake {
+                            alive: alive.clone(),
+                            quit: quit.clone(),
+                            fail: false,
+                        })
+                    },
+                    || true,
+                );
+                assert_eq!(engine.last_applied, Some(5));
+                d.enabled = restore_enabled;
+                d.percent = 35;
+                d.fade_ms = 1000;
+                d.revision += 1;
+                let start = engine.step(
+                    &d,
+                    Duration::from_millis(100),
+                    || panic!("extra session"),
+                    || true,
+                );
+                assert_eq!(start.applied_percent, Some(5));
+                let middle = engine.step(&d, Duration::from_millis(600), || panic!(), || true);
+                assert_eq!(
+                    middle.applied_percent,
+                    Some(if restore_enabled { 20 } else { 53 })
+                );
+                assert_eq!(alive.get(), 1);
+                let end = engine.step(&d, Duration::from_millis(1100), || panic!(), || true);
+                assert_eq!(
+                    end.applied_percent,
+                    Some(if restore_enabled { 35 } else { 100 })
+                );
+                assert_eq!(alive.get(), usize::from(monitoring || restore_enabled));
+                let later = engine.step(
+                    &d,
+                    Duration::from_millis(2100),
+                    || panic!("must not recreate"),
+                    || true,
+                );
+                assert_eq!(later.applied_percent, end.applied_percent);
+            }
+        }
+    }
+    #[test]
+    fn explicit_restore_quit_and_runtime_loss_cancel_exit_fade() {
+        for action in [0, 1, 2, 3] {
+            let mut engine = Engine::<Fake>::default();
+            let alive = Rc::new(Cell::new(0));
+            let quit = Rc::new(Cell::new(false));
+            let mut d = Desired {
+                enabled: true,
+                percent: 0,
+                ..Default::default()
+            };
+            engine.step(
+                &d,
+                Duration::ZERO,
+                || {
+                    alive.set(1);
+                    Ok(Fake {
+                        alive: alive.clone(),
+                        quit: quit.clone(),
+                        fail: false,
+                    })
+                },
+                || true,
+            );
+            d.enabled = false;
+            d.fade_ms = 3000;
+            engine.step(&d, Duration::from_millis(50), || panic!(), || true);
+            assert_eq!(
+                engine
+                    .step(&d, Duration::from_millis(1550), || panic!(), || true)
+                    .applied_percent,
+                Some(50)
+            );
+            match action {
+                0 => d.fade_ms = 0,
+                1 => d.quit = true,
+                2 => quit.set(true),
+                _ => {
+                    d.enabled = true;
+                    d.percent = 20;
+                    d.fade_ms = 0;
+                }
+            }
+            let r = engine.step(
+                &d,
+                Duration::from_millis(1600),
+                || panic!("must not reconnect"),
+                || true,
+            );
+            assert_eq!(r.applied_percent, Some(if action == 3 { 20 } else { 100 }));
+            assert_eq!(alive.get(), usize::from(action == 3));
+        }
+    }
+    #[test]
+    fn wake_only_needs_no_hmd_pose_or_overlay_and_restarts_cleanly() {
+        struct InputOnly {
+            buttons: Rc<Cell<u64>>,
+            quit: Rc<Cell<bool>>,
+        }
+        impl Backend for InputOnly {
+            fn controllers(&self) -> Option<Vec<crate::wake::Controller>> {
+                Some(vec![crate::wake::Controller {
+                    id: 1,
+                    buttons: self.buttons.get(),
+                    axes: [(0.0, 1.0, 0.0); 5],
+                }])
+            }
+            fn quit_requested(&self) -> Result<bool, Failure> {
+                Ok(self.quit.get())
+            }
+            fn prepare(&mut self) -> Result<(), Failure> {
+                panic!("wake detection must not create overlay")
+            }
+            fn resize(&self) -> Result<(), Failure> {
+                panic!("no overlay")
+            }
+            fn apply(&self, _: u8) -> Result<(), Failure> {
+                panic!("no brightness change")
+            }
+            fn clear_overlay(&mut self) {}
+        }
+        let buttons = Rc::new(Cell::new(0));
+        let quit = Rc::new(Cell::new(false));
+        let mut e = Engine::<InputOnly>::default();
+        let mut d = Desired::default();
+        d.wake.enabled = true;
+        d.wake.count = 2;
+        let mut run = |d: &Desired, ms| {
+            e.step(
+                d,
+                Duration::from_millis(ms),
+                || {
+                    Ok(InputOnly {
+                        buttons: buttons.clone(),
+                        quit: quit.clone(),
+                    })
+                },
+                || true,
+            )
+        };
+        assert!(run(&d, 0).wake.available);
+        buttons.set(1);
+        assert_eq!(run(&d, 50).wake.count, 1);
+        buttons.set(0);
+        run(&d, 200);
+        buttons.set(1);
+        assert!(run(&d, 300).wake.triggered);
+        quit.set(true);
+        assert!(!run(&d, 350).wake.available);
+        quit.set(false);
+        assert_eq!(run(&d, 2350).wake.count, 0);
+        d.wake.enabled = false;
+        assert!(!run(&d, 2400).wake.available);
     }
     #[test]
     fn disabled_never_initializes_and_failure_never_recreates_without_retry() {

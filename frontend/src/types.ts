@@ -40,6 +40,9 @@ export function isConnected(result: ConnectionResult, mode: ConnectionMode | nul
 }
 
 export interface SleepConfig {
+  wake_enabled: boolean
+  wake_seconds: number
+  wake_count: number
   enabled: boolean
   minutes: number
   sensitivity: number
@@ -56,6 +59,9 @@ export interface SleepConfig {
   noise_rotation: number
 }
 export const defaultSleepConfig: SleepConfig = {
+  wake_enabled: false,
+  wake_seconds: 10,
+  wake_count: 3,
   enabled: false,
   minutes: 15,
   sensitivity: 3,
@@ -72,6 +78,7 @@ export const defaultSleepConfig: SleepConfig = {
   noise_rotation: 0.05,
 }
 export interface SleepStatus {
+  wake: { generation: number; epoch: number; available: boolean; count: number; triggered: boolean }
   revision: number
   phase: string
   monitoring: boolean
@@ -82,6 +89,10 @@ export interface SleepStatus {
   software_applied: boolean
   recovery_pending: boolean
   fallback_restore: boolean
+  physical_restore_target?: number | null
+  physical_read_error?: string | null
+  physical_restore_verified?: boolean
+  physical_auto_mode?: boolean
   cooldown_secs: number
   pending_secs: number
   changed_at: string

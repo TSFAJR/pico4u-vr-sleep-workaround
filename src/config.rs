@@ -76,6 +76,33 @@ pub fn save_config(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    fn validates_wake_bounds_and_round_trips_settings() {
+        for (seconds, count) in [(1, 3), (61, 3), (10, 1), (10, 11)] {
+            assert!(
+                SleepConfig {
+                    wake_seconds: seconds,
+                    wake_count: count,
+                    ..Default::default()
+                }
+                .validate()
+                .is_err()
+            );
+        }
+        for (seconds, count) in [(2, 2), (60, 10)] {
+            let c = SleepConfig {
+                wake_enabled: true,
+                wake_seconds: seconds,
+                wake_count: count,
+                ..Default::default()
+            };
+            assert!(c.validate().is_ok());
+            assert_eq!(
+                serde_json::from_str::<SleepConfig>(&serde_json::to_string(&c).unwrap()).unwrap(),
+                c
+            );
+        }
+    }
+    #[test]
     fn old_settings_load_with_defaults() {
         let config: AppConfig =
             serde_json::from_str(r#"{"ip_address":"192.168.1.2","last_connection_mode":"wired"}"#)
@@ -83,6 +110,9 @@ mod tests {
         assert_eq!(config.keep_awake_interval_secs, 3);
         assert_eq!(config.steamvr_brightness_percent, 100);
         assert!(!config.sleep.enabled);
+        assert!(!config.sleep.wake_enabled);
+        assert_eq!(config.sleep.wake_seconds, 10);
+        assert_eq!(config.sleep.wake_count, 3);
         assert_eq!(config.sleep.software_percent, 5);
         assert_eq!(config.last_connection_mode, Some(ConnectionMode::Wired));
         assert!(config.validate().is_ok());
@@ -149,6 +179,9 @@ mod tests {
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
 pub struct SleepConfig {
+    pub wake_enabled: bool,
+    pub wake_seconds: u32,
+    pub wake_count: u8,
     pub enabled: bool,
     pub minutes: u32,
     pub sensitivity: u8,
@@ -167,6 +200,9 @@ pub struct SleepConfig {
 impl Default for SleepConfig {
     fn default() -> Self {
         Self {
+            wake_enabled: false,
+            wake_seconds: 10,
+            wake_count: 3,
             enabled: false,
             minutes: 15,
             sensitivity: 3,
@@ -186,7 +222,9 @@ impl Default for SleepConfig {
 }
 impl SleepConfig {
     pub fn validate(&self) -> Result<(), String> {
-        if !(5..=60).contains(&self.minutes)
+        if !(2..=60).contains(&self.wake_seconds)
+            || !(2..=10).contains(&self.wake_count)
+            || !(5..=60).contains(&self.minutes)
             || !(1..=5).contains(&self.sensitivity)
             || self.cooldown_minutes > 120
             || self.software_percent > 100

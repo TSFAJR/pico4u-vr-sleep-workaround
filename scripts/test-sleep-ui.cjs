@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');const fs=require('node:fs');
   const context=await browser.newContext({viewport:{width:1120,height:840},deviceScaleFactor:Number(process.env.UI_SCALE || 2),locale:language});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push('Unexpected native dialog: '+d.message());void d.dismiss()});
   await page.addInitScript(({language})=>{
    localStorage.setItem('i18nextLng',language);localStorage.setItem('theme','system');
-   const defaults={enabled:false,minutes:15,sensitivity:3,controllers:true,rotation:true,confirmation:true,cooldown_minutes:15,physical:0,restore_physical:0.5,software_percent:5,enter_seconds:3,exit_seconds:1,noise_position:0.0005,noise_rotation:0.05};
+   const defaults={wake_enabled:false,wake_seconds:10,wake_count:3,enabled:false,minutes:15,sensitivity:3,controllers:true,rotation:true,confirmation:true,cooldown_minutes:15,physical:0,restore_physical:0.5,software_percent:5,enter_seconds:3,exit_seconds:1,noise_position:0.0005,noise_rotation:0.05};
    let config={ip_address:'192.168.1.20',keep_awake_interval_secs:3,last_connection_mode:'wireless',steamvr_brightness_percent:35,sleep:defaults};
    let vr={revision:0,enabled:true,percent:35,phase:'active',applied_percent:35,error:null};
    let sleep={revision:0,phase:'IDLE',monitoring:false,sleeping:false,busy:false,keep_awake:true,physical_applied:false,software_applied:false,recovery_pending:false,fallback_restore:false,cooldown_secs:0,pending_secs:0,error:null,changed_at:'',reason:'',detection:{generation:1,valid:true,elapsed_secs:420,candidate:false,activity:false,controllers_available:true,presence_available:false,calibration_progress:0,calibration:null,distance_threshold:2.7,rotation_threshold:270,windows:[]}};
@@ -124,7 +124,7 @@ const assert=require('node:assert/strict');const fs=require('node:fs');
 
   await page.getByRole('button',{name:l.settings,exact:true}).click();
   const help=page.locator('.setting-help-button').first();
-  assert.equal(await page.locator('.setting-help-button').count(),9);
+  assert.equal(await page.locator('.setting-help-button').count(),10);
   await help.hover();assert.equal(await help.getAttribute('aria-expanded'),'true');
   await help.click();await page.mouse.move(1,1);assert.equal(await help.getAttribute('aria-expanded'),'true');
   await page.keyboard.press('Escape');assert.equal(await help.getAttribute('aria-expanded'),'false');assert(await page.getByRole('dialog').isVisible());

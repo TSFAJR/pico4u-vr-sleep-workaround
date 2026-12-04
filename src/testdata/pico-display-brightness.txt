@@ -1,0 +1,66 @@
+  mViewports=[DisplayViewport{type=INTERNAL, valid=true, isActive=true, displayId=0, uniqueId='local:123', physicalPort=179, orientation=0, logicalFrame=Rect(0, 0 - 4320, 2160), physicalFrame=Rect(0, 0 - 4320, 2160), deviceWidth=4320, deviceHeight=2160}, DisplayViewport{type=VIRTUAL, valid=true, isActive=false, displayId=2, uniqueId='virtual:test', physicalPort=null, orientation=0, logicalFrame=Rect(0, 0 - 1020, 540), physicalFrame=Rect(0, 0 - 1020, 540), deviceWidth=1020, deviceHeight=540}, DisplayViewport{type=VIRTUAL, valid=true, isActive=true, displayId=3, uniqueId='virtual:test', physicalPort=null, orientation=0, logicalFrame=Rect(0, 0 - 4320, 4320), physicalFrame=Rect(0, 0 - 4320, 4320), deviceWidth=4320, deviceHeight=4320}, DisplayViewport{type=VIRTUAL, valid=true, isActive=false, displayId=5, uniqueId='virtual:test', physicalPort=null, orientation=0, logicalFrame=Rect(0, 0 - 2938, 200), physicalFrame=Rect(0, 0 - 2938, 200), deviceWidth=2938, deviceHeight=200}, DisplayViewport{type=VIRTUAL, valid=true, isActive=true, displayId=20, uniqueId='virtual:test', physicalPort=null, orientation=0, logicalFrame=Rect(0, 0 - 1125, 750), physicalFrame=Rect(0, 0 - 1125, 750), deviceWidth=1125, deviceHeight=750}, DisplayViewport{type=VIRTUAL, valid=true, isActive=true, displayId=87, uniqueId='virtual:test', physicalPort=null, orientation=0, logicalFrame=Rect(0, 0 - 1125, 750), physicalFrame=Rect(0, 0 - 1125, 750), deviceWidth=1125, deviceHeight=750}, DisplayViewport{type=VIRTUAL, valid=true, isActive=true, displayId=116, uniqueId='virtual:test', physicalPort=null, orientation=0, logicalFrame=Rect(0, 0 - 606, 625), physicalFrame=Rect(0, 0 - 606, 625), deviceWidth=606, deviceHeight=625}]
+DisplayBrightnessController:
+  mDisplayId=: 0
+  mScreenBrightnessDefault=0.6417323
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=0.0
+  Last selected DisplayBrightnessStrategy= InvalidBrightnessStrategy
+
+NextSection:
+DisplayBrightnessController:
+  mDisplayId=: 2
+  mScreenBrightnessDefault=0.0
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=NaN
+  Last selected DisplayBrightnessStrategy= InvalidBrightnessStrategy
+
+NextSection:
+DisplayBrightnessController:
+  mDisplayId=: 3
+  mScreenBrightnessDefault=0.0
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=NaN
+
+NextSection:
+DisplayBrightnessController:
+  mDisplayId=: 5
+  mScreenBrightnessDefault=0.0
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=NaN
+
+NextSection:
+DisplayBrightnessController:
+  mDisplayId=: 20
+  mScreenBrightnessDefault=0.0
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=NaN
+
+NextSection:
+DisplayBrightnessController:
+  mDisplayId=: 87
+  mScreenBrightnessDefault=0.0
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=NaN
+
+NextSection:
+DisplayBrightnessController:
+  mDisplayId=: 116
+  mScreenBrightnessDefault=0.0
+  mPersistBrightnessNitsForDefaultDisplay=false
+  mPendingScreenBrightness=NaN
+  mCurrentScreenBrightness=0.0
+  mLastUserSetScreenBrightness=NaN
+
+NextSection:

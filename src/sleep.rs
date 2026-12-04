@@ -7,7 +7,7 @@ use crate::{
     state::AppState,
     steamvr::{
         SteamVr,
-        protocol::{DetectionReport, DetectorConfig, Failure},
+        protocol::{DetectionReport, DetectorConfig, Failure, WakeConfig, WakeReport},
     },
 };
 use serde::{Deserialize, Serialize};
@@ -27,31 +27,36 @@ struct Snapshot {
     system_brightness: Option<u32>,
     system_mode: Option<u32>,
     restore_physical: f64,
+    #[serde(default)]
+    original_physical: Option<crate::physical_brightness::Reading>,
+    #[serde(default)]
+    read_error: Option<String>,
     software_enabled: bool,
     software_percent: u8,
 }
 impl Snapshot {
+    fn target(&self) -> f64 {
+        self.original_physical
+            .as_ref()
+            .map_or(self.restore_physical, |r| r.value)
+    }
+
     fn restore_commands(&self, device: &str) -> Result<Vec<String>, String> {
         if device != self.device {
             return Err("Connected headset differs from recovery snapshot".into());
         }
-        if !self.restore_physical.is_finite()
+        if !self.target().is_finite()
+            || !(0.0..=1.0).contains(&self.target())
+            || !self.restore_physical.is_finite()
             || !(0.0..=1.0).contains(&self.restore_physical)
             || self.software_percent > 100
         {
             return Err("Invalid recovery snapshot".into());
         }
-        let mut commands = Vec::new();
-        if let Some(b) = self.system_brightness {
-            commands.push(format!("settings put system screen_brightness {b}"));
-        }
+        let mut commands = vec![format!("cmd display set-brightness {}", self.target())];
         if let Some(m) = self.system_mode.filter(|m| *m <= 1) {
             commands.push(format!("settings put system screen_brightness_mode {m}"));
         }
-        commands.push(format!(
-            "cmd display set-brightness {}",
-            self.restore_physical
-        ));
         Ok(commands)
     }
     async fn restore_with<F, Fut>(&self, device: &str, mut write: F) -> Result<(), String>
@@ -84,9 +89,14 @@ pub struct SleepStatus {
     pub software_applied: bool,
     pub recovery_pending: bool,
     pub fallback_restore: bool,
+    pub physical_restore_target: Option<f64>,
+    pub physical_read_error: Option<String>,
+    pub physical_restore_verified: bool,
+    pub physical_auto_mode: bool,
     pub cooldown_secs: u32,
     pub pending_secs: u32,
     pub detection: DetectionReport,
+    pub wake: WakeReport,
     pub error: Option<Failure>,
     pub changed_at: String,
     pub reason: String,
@@ -104,9 +114,14 @@ impl Default for SleepStatus {
             software_applied: false,
             recovery_pending: false,
             fallback_restore: false,
+            physical_restore_target: None,
+            physical_read_error: None,
+            physical_restore_verified: false,
+            physical_auto_mode: false,
             cooldown_secs: 0,
             pending_secs: 0,
             detection: Default::default(),
+            wake: Default::default(),
             error: None,
             changed_at: String::new(),
             reason: String::new(),
@@ -123,6 +138,21 @@ struct Inner {
     last_config: Option<SleepConfig>,
 }
 impl Inner {
+    fn can_wake(
+        &self,
+        report: &WakeReport,
+        config: &SleepConfig,
+        epoch: u64,
+        generation: u64,
+    ) -> bool {
+        config.wake_enabled
+            && self.status.sleeping
+            && !self.status.busy
+            && report.available
+            && report.triggered
+            && report.epoch == epoch
+            && report.generation == generation
+    }
     fn can_enter(&self, automatic: bool) -> bool {
         !self.status.sleeping
             && !self.status.busy
@@ -278,9 +308,14 @@ impl SleepService {
         self.update(&app, |i| {
             i.status.monitoring = load_config(&app).sleep.enabled;
             if let Some(s) = recovery {
+                if let Some(snapshot) = &s {
+                    i.status.fallback_restore = snapshot.original_physical.is_none();
+                    i.status.physical_restore_target = Some(snapshot.target());
+                    i.status.physical_read_error = snapshot.read_error.clone();
+                    i.status.physical_auto_mode = snapshot.system_mode == Some(1);
+                }
                 i.snapshot = s;
                 i.status.recovery_pending = true;
-                i.status.fallback_restore = true;
                 i.status.phase = "ERROR".into();
                 i.status.error = Some(failure(
                     "recovery_pending",
@@ -415,10 +450,9 @@ impl SleepService {
         let c = load_config(app).sleep;
         c.validate()?;
         let id = device_id(app, &serial).await?;
-        let brightness = shell(app, &serial, "settings get system screen_brightness")
-            .await
-            .ok()
-            .and_then(|s| s.parse().ok());
+        let reading =
+            crate::physical_brightness::read(shell(app, &serial, "dumpsys display")).await;
+        let read_error = reading.as_ref().err().cloned();
         let mode = shell(app, &serial, "settings get system screen_brightness_mode")
             .await
             .ok()
@@ -429,7 +463,9 @@ impl SleepService {
         let snapshot = Snapshot {
             device: id,
             transport: serial.clone(),
-            system_brightness: brightness,
+            system_brightness: None,
+            original_physical: reading.ok(),
+            read_error,
             system_mode: mode,
             restore_physical: c.restore_physical,
             software_enabled: enabled,
@@ -449,10 +485,14 @@ impl SleepService {
                 return;
             }
             committed = true;
+            i.status.fallback_restore = snapshot.original_physical.is_none();
+            i.status.physical_restore_target = Some(snapshot.target());
+            i.status.physical_read_error = snapshot.read_error.clone();
+            i.status.physical_restore_verified = false;
+            i.status.physical_auto_mode = snapshot.system_mode == Some(1);
             i.snapshot = Some(snapshot);
             i.status.recovery_pending = true;
             i.status.sleeping = true;
-            i.status.fallback_restore = true;
             i.status.phase = if automatic {
                 "SLEEPING_AUTO"
             } else {
@@ -492,9 +532,30 @@ impl SleepService {
         result
     }
     pub async fn exit(&self, app: &AppHandle) -> Result<(), String> {
+        self.exit_inner(app, None).await
+    }
+    async fn exit_inner(&self, app: &AppHandle, wake: Option<WakeReport>) -> Result<(), String> {
         let (token, snapshot) = {
             let mut i = self.inner.lock().unwrap();
+            if let Some(report) = &wake {
+                let config = load_config(app).sleep;
+                if self.closing.load(Ordering::SeqCst)
+                    || i.last_config.as_ref() != Some(&config)
+                    || !i.can_wake(
+                        report,
+                        &config,
+                        self.epoch.load(Ordering::SeqCst),
+                        self.generation.load(Ordering::SeqCst),
+                    )
+                {
+                    return Ok(());
+                }
+            }
+            // Commit leaving sleep while holding the same lock as enter/auto-exit.
+            i.status.sleeping = false;
+            i.status.wake = WakeReport::default();
             let token = self.epoch.fetch_add(1, Ordering::SeqCst) + 1;
+            app.state::<SteamVr>().set_wake(WakeConfig::default());
             i.pending = None;
             i.calibrating = false;
             i.status.busy = true;
@@ -515,18 +576,62 @@ impl SleepService {
                 Instant::now()
                     + Duration::from_secs(u64::from(load_config(app).sleep.cooldown_minutes) * 60),
             );
-            i.status.reason = "manual_exit".into();
+            i.status.reason = if wake.is_some() {
+                "controller_wake"
+            } else {
+                "manual_exit"
+            }
+            .into();
         });
         let _guard = self.physical.lock().await;
         let result = if let Some(s) = snapshot {
             async {
                 let serial = target(app).await?;
                 let device = device_id(app, &serial).await?;
+                if self.epoch.load(Ordering::SeqCst) != token {
+                    return Err("Restoration superseded".into());
+                }
                 s.restore_with(&device, |command| {
                     let serial = serial.clone();
-                    async move { write_shell(app, &serial, &command).await }
+                    async move {
+                        if self.epoch.load(Ordering::SeqCst) != token {
+                            return Err("Restoration superseded".into());
+                        }
+                        write_shell(app, &serial, &command).await
+                    }
                 })
                 .await?;
+                crate::physical_brightness::verify(
+                    s.target(),
+                    s.original_physical.as_ref().map(|r| r.display.as_str()),
+                    s.system_mode,
+                    || async {
+                        if self.epoch.load(Ordering::SeqCst) != token {
+                            return Err("Restoration superseded".into());
+                        }
+                        let reading = crate::physical_brightness::read(shell(
+                            app,
+                            &serial,
+                            "dumpsys display",
+                        ))
+                        .await?;
+                        let mode = if s.system_mode.is_some() {
+                            Some(
+                                shell(app, &serial, "settings get system screen_brightness_mode")
+                                    .await?
+                                    .parse::<u32>()
+                                    .map_err(|_| "Invalid brightness mode")?,
+                            )
+                        } else {
+                            None
+                        };
+                        Ok((reading, mode))
+                    },
+                )
+                .await?;
+                if self.epoch.load(Ordering::SeqCst) != token {
+                    return Err("Restoration superseded".into());
+                }
                 if let Ok(path) = journal_path(app) {
                     match std::fs::remove_file(path) {
                         Ok(()) => {}
@@ -549,6 +654,7 @@ impl SleepService {
                 i.status.software_applied = false;
                 match &result {
                     Ok(()) => {
+                        i.status.physical_restore_verified = true;
                         i.snapshot = None;
                         i.status.recovery_pending = false;
                         i.status.error = None;
@@ -560,6 +666,7 @@ impl SleepService {
                         .into();
                     }
                     Err(e) => {
+                        i.status.physical_restore_verified = false;
                         i.status.phase = "ERROR".into();
                         i.status.error = Some(failure("restore_failed", e));
                     }
@@ -635,11 +742,39 @@ impl SleepService {
             }
         });
         vr.set_detection(self.detector_config(&c));
+        {
+            let i = self.inner.lock().unwrap();
+            vr.set_wake(WakeConfig {
+                enabled: c.wake_enabled
+                    && i.status.sleeping
+                    && !i.status.busy
+                    && !self.closing.load(Ordering::SeqCst),
+                generation: self.generation.load(Ordering::SeqCst),
+                epoch: self.epoch.load(Ordering::SeqCst),
+                seconds: c.wake_seconds,
+                count: c.wake_count,
+            });
+        }
+        let wake = vr.wake_report();
         let d = vr.detection();
+        let mut wake_trigger = false;
         let mut trigger = false;
         let mut calibration = None;
         self.update(app, |i| {
             i.status.detection = d.clone();
+            i.status.wake = if wake.epoch == self.epoch.load(Ordering::SeqCst)
+                && wake.generation == self.generation.load(Ordering::SeqCst)
+            {
+                wake.clone()
+            } else {
+                WakeReport::default()
+            };
+            wake_trigger = i.can_wake(
+                &wake,
+                &c,
+                self.epoch.load(Ordering::SeqCst),
+                self.generation.load(Ordering::SeqCst),
+            );
             if i.status.sleeping {
                 let status = vr.status();
                 let (enabled, percent) = vr.snapshot();
@@ -667,6 +802,10 @@ impl SleepService {
             }
             trigger = i.observe(&d, &c, Instant::now());
         });
+        if wake_trigger {
+            let _ = self.exit_inner(app, Some(wake)).await;
+            return;
+        }
         if let Some(noise) = calibration {
             let state = app.state::<AppState>();
             let _guard = state.config_write.lock().await;
@@ -733,11 +872,80 @@ mod tests {
             device: "test-headset".into(),
             transport: "192.168.1.1:5555".into(),
             system_brightness: Some(128),
+            original_physical: None,
+            read_error: None,
             system_mode: Some(1),
             restore_physical: 0.5,
             software_enabled: true,
             software_percent: 32,
         }
+    }
+    #[test]
+    fn wake_requires_current_sleep_generation_and_never_repeats_after_exit() {
+        let config = SleepConfig {
+            wake_enabled: true,
+            ..Default::default()
+        };
+        let report = WakeReport {
+            generation: 7,
+            epoch: 3,
+            available: true,
+            count: 3,
+            triggered: true,
+        };
+        let mut i = Inner::default();
+        for phase in ["SLEEPING_MANUAL", "SLEEPING_AUTO"] {
+            i.status.phase = phase.into();
+            i.status.sleeping = true;
+            i.status.monitoring = false;
+            assert!(i.can_wake(&report, &config, 3, 7));
+            i.status.busy = true;
+            assert!(!i.can_wake(&report, &config, 3, 7));
+            i.status.busy = false;
+            assert!(!i.can_wake(&report, &config, 4, 7));
+            assert!(!i.can_wake(&report, &config, 3, 8));
+            assert!(!i.can_wake(
+                &WakeReport {
+                    available: false,
+                    ..report.clone()
+                },
+                &config,
+                3,
+                7
+            ));
+            assert!(!i.can_wake(&report, &SleepConfig::default(), 3, 7));
+            i.status.sleeping = false;
+            i.status.recovery_pending = true;
+            assert!(!i.can_wake(&report, &config, 3, 7));
+        }
+    }
+    #[test]
+    fn original_snapshot_wins_and_old_journals_use_fallback() {
+        let mut s = snapshot();
+        let mut legacy = serde_json::to_value(&s).unwrap();
+        legacy.as_object_mut().unwrap().remove("original_physical");
+        legacy.as_object_mut().unwrap().remove("read_error");
+        let old: Snapshot = serde_json::from_value(legacy).unwrap();
+        assert_eq!(old.target(), 0.5);
+        for value in [0.0, 0.123456789, 1.0] {
+            s.original_physical = Some(crate::physical_brightness::Reading {
+                value,
+                display: "local:123".into(),
+            });
+            assert_eq!(s.target(), value);
+            assert_eq!(
+                s.restore_commands("test-headset").unwrap()[0],
+                format!("cmd display set-brightness {value}")
+            );
+            assert!(
+                !s.restore_commands("test-headset")
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.contains("screen_brightness "))
+            );
+        }
+        s.original_physical.as_mut().unwrap().value = f64::NAN;
+        assert!(s.restore_commands("test-headset").is_err());
     }
     #[test]
     fn recovery_preserves_units_identity_and_software_snapshot() {
@@ -749,9 +957,8 @@ mod tests {
         assert_eq!(
             restored.restore_commands("test-headset").unwrap(),
             vec![
-                "settings put system screen_brightness 128",
-                "settings put system screen_brightness_mode 1",
-                "cmd display set-brightness 0.5"
+                "cmd display set-brightness 0.5",
+                "settings put system screen_brightness_mode 1"
             ]
         );
     }
@@ -773,7 +980,7 @@ mod tests {
             })
             .await;
         assert!(result.is_err());
-        assert_eq!(calls.len(), 3);
+        assert_eq!(calls.len(), 2);
         assert!(
             s.restore_with("test-headset", |_| async { Ok(()) })
                 .await

@@ -12,9 +12,11 @@ A Windows tool for extended PICO 4 Ultra sessions and V-sleep, with USB/wireless
 | USB / wireless connection | Checks the headset and debugging authorization. USB setup enables wireless ADB; subsequent connections use the headset IP, with automatic reconnection support. |
 | Manual sleep mode | Saves recovery information, lowers headset backlight with `cmd display set-brightness`, and applies a separate SteamVR sleep brightness preset. |
 | Automatic sleep detection | Samples headset motion through OpenVR. Calibrated movement, optional rotation and controller input determine sustained low activity, triggering dimming after the configured duration. Includes confirmation and cooldown settings. |
+| Wake detection | Optional, off by default. Three distinct controller inputs within 10 seconds exit manual or automatic sleep, restore brightness and start cooldown. Window and count are configurable. Holding, motion and touch do not accumulate inputs. Exit manually if controller input is unavailable. |
 | SteamVR brightness | A separate helper uses a head-relative black OpenVR overlay covering both eyes. Opacity provides 0–100% dimming, ±1% adjustment and fades without changing backlight. No OyasumiVR installation, MQTT or root required. |
 | Recovery | Exit sleep restores recorded software brightness and headset backlight. When exact backlight recovery is unavailable, it uses the configured fallback, default 50%. Failed recovery can be retried. Restore 100% only removes SteamVR dimming. |
 | Desktop controls | Supports controller-emulated pointer dragging and single-instance operation. Exiting with active tasks asks for confirmation and cleans up this tool’s tasks and helper processes. |
+| Launch with SteamVR | Enable the switch in General Settings to open this tool when SteamVR next starts. Saved immediately, independently of Apply / Cancel. Requires SteamVR. After moving the executable, toggle it off and on to update its path; disable before removing the tool. |
 | Settings and logs | English, Japanese and Simplified Chinese; light/dark themes, ⓘ explanations and activity logs. |
 
 ### Keep-awake behavior and limitations

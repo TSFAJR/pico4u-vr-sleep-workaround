@@ -8,7 +8,9 @@
   "bundle": {
     "active": true,
     "windows": {
-      "wix": { "version": "0.3.1.1" }
+      "wix": {
+        "version": "0.3.2.0"
+      }
     },
     "targets": [
       "nsis",
@@ -31,7 +33,7 @@
     ]
   },
   "productName": "pico4u-vr-sleep-workaround",
-  "version": "0.3.1-rc1",
+  "version": "0.3.2",
   "identifier": "com.tauri.pico4uvrsleepworkaround",
   "plugins": {},
   "app": {
